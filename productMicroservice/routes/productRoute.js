@@ -4,7 +4,7 @@ import { productFetch, productSearch, targetProduct } from "../controllers/produ
 const router = express.Router();
 
 router.get("/", productFetch)
-router.get("/find/:keyword", productSearch);
-router.get("/find/:productId", targetProduct);
+router.get("/search/:keyword", productSearch);
+router.get("/target/:productId", targetProduct);
 
 export default router;
