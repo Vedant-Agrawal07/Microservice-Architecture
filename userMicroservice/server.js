@@ -6,17 +6,18 @@ import errorHandler from "./middleware/errorHandler.js";
 import notFoundHandler from "./middleware/notFoundHandler.js";
 const app = express();
 app.use(express.json());
-app.use(cors({ origin: "*", credentials: true }));
+app.use(cors({ origin: "*" }));
 dotenv.config();
 // app.use(authUser);
 app.get("/", (req, res) => {
-    res.send("user service running sucessfully")
+    res.send("USER MICROSERVICE RUNNING SUCCESSFULLY")
 })
 
 app.use("/api/user", userRoute);
 
-app.use(notFoundHandler);
 
+// Error handler
+app.use(notFoundHandler);
 app.use(errorHandler);
 
 const PORT = process.env.PORT;
