@@ -12,7 +12,7 @@ const productFetch = expressAsyncHandler(async (req, res, next) => {
     }
 });
 
-const productSearch = expressAsyncHandler(async (req, res,next) => {
+const productSearch = expressAsyncHandler(async (req, res, next) => {
     const { keyword } = req.params;
     const resultProducts = await Product.find({
         $or: [
@@ -35,7 +35,7 @@ const productSearch = expressAsyncHandler(async (req, res,next) => {
     }
 });
 
-const targetProduct = expressAsyncHandler(async (req, res,next) => {
+const targetProduct = expressAsyncHandler(async (req, res, next) => {
     const { productId } = req.params;
     const singleProduct = await Product.findById(productId);
     try {
@@ -52,4 +52,27 @@ const targetProduct = expressAsyncHandler(async (req, res,next) => {
     }
 })
 
-export { productFetch, productSearch, targetProduct };
+const productList = expressAsyncHandler(async (req, res, next) => {
+    const { productIdArr } = req.body;
+    const productDataArr = await Product.find({
+        _id: { $in: productIdArr }
+    });
+    if (productDataArr.length > 0) {
+        if (productDataArr.length === productIdArr.length) {
+
+            res.status(200).send(productDataArr);
+        } else {
+
+            res.status(200).json({
+                msg: "Not all products exist in the database",
+                productDataArr
+            });
+        }
+    } else {
+        const err = new Error("Products Don't Exist");
+        err.status = 404;
+        return next(err);
+    }
+})
+
+export { productFetch, productSearch, targetProduct, productList };
