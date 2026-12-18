@@ -13,7 +13,7 @@ const productFetch = expressAsyncHandler(async (req, res, next) => {
 });
 
 const productSearch = expressAsyncHandler(async (req, res, next) => {
-    const { keyword } = req.params;
+    const { keyword } = req.query;
     const resultProducts = await Product.find({
         $or: [
             { name: { $regex: keyword, $options: "i" } },
@@ -36,7 +36,7 @@ const productSearch = expressAsyncHandler(async (req, res, next) => {
 });
 
 const targetProduct = expressAsyncHandler(async (req, res, next) => {
-    const { productId } = req.params;
+    const { productId } = req.query;
     const singleProduct = await Product.findById(productId);
     try {
         if (singleProduct) {
@@ -53,14 +53,14 @@ const targetProduct = expressAsyncHandler(async (req, res, next) => {
 })
 
 const productList = expressAsyncHandler(async (req, res, next) => {
-    const { productIdArr } = req.body;
+    const { productIdArr } = req.query;
     const productDataArr = await Product.find({
         _id: { $in: productIdArr }
     });
     if (productDataArr.length > 0) {
         if (productDataArr.length === productIdArr.length) {
 
-            res.status(200).send(productDataArr);
+            res.status(200).json({ productDataArr });
         } else {
 
             res.status(200).json({
