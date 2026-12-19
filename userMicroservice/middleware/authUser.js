@@ -24,8 +24,13 @@ const authUser = expressAsyncHandler(async (req, res, next) => {
                 res.status(404).send({
                     error: "User Not Found",
                 })
+                return;
             }
             next();
+        } else {
+            const err = new Error("NO TOKEN");
+            err.status = 401;
+            return next(err);
         }
     } catch (error) {
         if (error.name === "TokenExpiredError") {

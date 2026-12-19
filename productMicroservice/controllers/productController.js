@@ -54,16 +54,17 @@ const targetProduct = expressAsyncHandler(async (req, res, next) => {
 
 const productList = expressAsyncHandler(async (req, res, next) => {
     const { productIdArr } = req.query;
+    const ids = productIdArr ? productIdArr.split(",") : [];
     const productDataArr = await Product.find({
-        _id: { $in: productIdArr }
+        _id: { $in: ids }
     });
-    if (productDataArr.length > 0) {
-        if (productDataArr.length === productIdArr.length) {
+    if (ids.length > 0) {
+        if (productDataArr.length === ids.length) {
 
             res.status(200).json({ productDataArr });
         } else {
 
-            res.status(200).json({
+            res.status(401).json({
                 msg: "Not all products exist in the database",
                 productDataArr
             });

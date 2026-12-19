@@ -2,20 +2,27 @@ import client from "../db/redisConnect.js";
 import expressAsyncHandler from "express-async-handler"
 import axios from "axios"
 
-const productDataFetch = expressAsyncHandler(async (productIdList) => {
+const productDataFetch = (async (productIdList) => {
     try {
         const response = await axios.get(`${process.env.PRODUCT_BACKEND_URL}/api/product/productList`, {
-            params: { productIdArr: productIdList },
+            params: { productIdArr: productIdList.join(",") },
         })
         return (response.data.productDataArr);
     } catch (error) {
         console.error(error.response?.data || error.message);
+        throw error;
     }
 })
 
 const updatedCartReturn = async (payload, res, next) => {
     const newCart = await client.hGetAll(payload);
+    if (!newCart?.products) {
+        return res.status(200).send({ products: [] });
+    }
     const cartProductArr = JSON.parse(newCart.products);
+    if (cartProductArr.length === 0) {
+        return res.status(200).send({ products: [] });
+    }
     let productIdArr = [];
     cartProductArr.forEach(product => (
         productIdArr.push(product.productId)
@@ -42,19 +49,9 @@ const updatedCartReturn = async (payload, res, next) => {
 }
 
 const fetchCart = expressAsyncHandler(async (req, res, next) => {
-    // user_id will be via the auth middleware (present in the userMicroservice)
     const payload = (req.user).toString();
-    // const fetchCart = await client.hGetAll(payload);
-    // the productId will be populated at the frontend side by calling the productMicroservice
+
     try {
-        // if (fetchCart) {
-        //     res.status(200).json(fetchCart);
-        // } else {
-        //     const err = new Error("Unable to fetch cart");
-        //     err.status = 401;
-        //     return next(err);
-        //     // res.status(401).send("Unable to fetch cart")
-        // }
         await updatedCartReturn(payload, res, next);
     } catch (error) {
         throw new Error("server error");
@@ -63,12 +60,18 @@ const fetchCart = expressAsyncHandler(async (req, res, next) => {
 
 const addToCart = expressAsyncHandler(async (req, res, next) => {
     const { productId, quantity } = req.body;
+    const qty = Number(quantity);
+    if (!productId || !Number.isFinite(qty) || qty <= 0) {
+        const err = new Error("Valid productId and quantity are required");
+        err.status = 400;
+        return next(err);
+    }
     const payload = (req.user).toString();
 
     // check for existing cart
     const existingCart = await client.hGetAll(payload);
 
-    if (Object.keys(existingCart).length > 0) {
+    if (Object.keys(existingCart).length > 0 && existingCart.products) {
 
         let productArr = JSON.parse(existingCart.products);
 
@@ -76,16 +79,16 @@ const addToCart = expressAsyncHandler(async (req, res, next) => {
         let existingProduct = productArr.find((product) => (product.productId.toString() === productId.toString()));
 
         if (existingProduct) {
-            existingProduct.quantity += quantity;
+            existingProduct.quantity = Number(existingProduct.quantity) + qty;;
             await client.hSet(payload, { products: JSON.stringify(productArr) });
         }
 
         // product doesnt exist in the cart
         else {
-            // let productDataList = await productDataFetch([productId]);
+
             let newProduct = {
                 productId: productId,
-                quantity: quantity,
+                quantity: qty,
                 deliveryOptionId: "1"
             }
 
@@ -98,9 +101,9 @@ const addToCart = expressAsyncHandler(async (req, res, next) => {
     // else create a new cart
     else {
         // fetch product data from product id
-        // let productDataList = await productDataFetch([productId]);
 
-        let productArr = [{ productId: productId, quantity: quantity, deliveryOptionId: "1" }];
+
+        let productArr = [{ productId: productId, quantity: qty, deliveryOptionId: "1" }];
 
         let redisProductArr = JSON.stringify(productArr);
 
@@ -126,6 +129,9 @@ const removeProductFromCart = expressAsyncHandler(async (req, res, next) => {
     const { productId } = req.body;
     const payload = (req.user).toString();
     const existingCart = await client.hGetAll(payload);
+    if (!existingCart?.products) {
+        return res.status(200).send({ products: [] });
+    }
     try {
         let productArr = JSON.parse(existingCart.products);
 
@@ -145,14 +151,30 @@ const removeProductFromCart = expressAsyncHandler(async (req, res, next) => {
 const updateQuantity = expressAsyncHandler(async (req, res, next) => {
 
     const { productId, quantity } = req.body;
+    const qty = Number(quantity);
+    if (!productId || !Number.isFinite(qty) || qty <= 0) {
+        const err = new Error("Valid productId and quantity are required");
+        err.status = 400;
+        return next(err);
+    }
     const payload = (req.user).toString();
 
     const existingCart = await client.hGetAll(payload);
+    if (!existingCart?.products) {
+        const err = new Error("Cart not found");
+        err.status = 404;
+        return next(err);
+    }
     try {
         let productArr = JSON.parse(existingCart.products);
 
         let existingProduct = productArr.find((product) => (product.productId.toString() === productId.toString()));
-        existingProduct.quantity = quantity;
+        if (!existingProduct) {
+            const err = new Error("Product not found in cart");
+            err.status = 404;
+            return next(err);
+        }
+        existingProduct.quantity = qty;
 
         let redisProductArr = JSON.stringify(productArr);
 
@@ -167,13 +189,28 @@ const updateQuantity = expressAsyncHandler(async (req, res, next) => {
 
 const updateDelivery = expressAsyncHandler(async (req, res, next) => {
     const { productId, optionId } = req.body;
+    if (!productId || !optionId) {
+        const err = new Error("productId and optionId are required");
+        err.status = 400;
+        return next(err);
+    }
     const payload = (req.user).toString();
 
     const existingCart = await client.hGetAll(payload);
+    if (!existingCart?.products) {
+        const err = new Error("Cart not found");
+        err.status = 404;
+        return next(err);
+    }
     try {
         let productArr = JSON.parse(existingCart.products);
 
         let existingProduct = productArr.find((product) => (product.productId.toString() === productId.toString()));
+        if (!existingProduct) {
+            const err = new Error("Product not found in cart");
+            err.status = 404;
+            return next(err);
+        }
         existingProduct.deliveryOptionId = optionId;
 
         let redisProductArr = JSON.stringify(productArr);
